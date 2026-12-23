@@ -1,4 +1,3 @@
-/* The look of version B of the approved drawing. */
 @font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist.woff2) format("woff2")}
 @font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono.woff2) format("woff2")}
 @font-face{font-family:"Schibsted Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/schibsted-grotesk.woff2) format("woff2")}
@@ -48,8 +47,8 @@ a:focus-visible,.bars i:focus-visible{outline:2px solid var(--text);outline-offs
 .key span{display:flex;align-items:center;gap:6px}
 .key i{width:8px;height:14px;border-radius:2px;background:var(--acc)}
 .key i.ok{opacity:.5}.key i.slow{background:var(--warn)}.key i.out{background:var(--bad)}.key i.unk{background:var(--line2)}
-/* old or missing numbers: no green anywhere. Past working time is drawn hollow, unlike the solid grey of "not known". */
-.stale .bars i.ok,.stale .key i.ok{background:none;opacity:1;box-shadow:inset 0 0 0 1px var(--t3)}
+/* old numbers: no green anywhere. Past working time stays a full bar, in a strong grey; the light grey is "not known". */
+.stale .bars i.ok,.stale .key i.ok{background:var(--t3);opacity:.85}
 .tip{position:absolute;z-index:2;max-width:min(320px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;background:var(--text);color:var(--bg);font-size:12px;pointer-events:none}
 .tip[hidden]{display:none}
 .ft{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:16px 32px;border-top:1px solid var(--line);font-size:13px;color:var(--t3)}

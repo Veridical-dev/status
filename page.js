@@ -34,7 +34,7 @@ function icon(kind) {
   return s;
 }
 
-let data = null, notes = [], tried = false, said = '';
+let data = null, notes = [], tried = false, said = '', drawn = '';
 const narrow = matchMedia('(max-width: 600px)');
 const tip = $('tip');
 let tipBar = null;
@@ -115,6 +115,10 @@ function noteCard(c) {
 function draw() {
   if (!tried) return;
   const v = L.view(data, notes, Date.now(), narrow.matches ? 45 : 90);
+  /* nothing new: leave the page alone, so a reader's place, selection and open label stay */
+  const next = JSON.stringify([v, narrow.matches]);
+  if (next === drawn) return;
+  drawn = next;
   const focused = document.activeElement && document.activeElement.parentNode && document.activeElement.parentNode.dataset
     ? { part: document.activeElement.parentNode.dataset.part, from: Number(document.activeElement.dataset.from) } : null;
   hideTip();
@@ -198,7 +202,8 @@ async function refresh() {
   ]);
   /* a failed or refused read keeps the last good copy; its age then decides what the page says */
   const parsed = s === null ? null : L.parseStatus(s);
-  if (parsed) data = parsed;
+  /* two copies of the file can be served in turn: a fresh one is not swapped for an older one */
+  if (parsed && !(data && parsed.writtenAt < data.writtenAt && L.freshness(data, Date.now()) === 'fresh')) data = parsed;
   const read2 = n === null ? null : L.parseNotes(n);
   if (read2 !== null) notes = read2;
   else if (!tried) notes = null;

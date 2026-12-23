@@ -23,10 +23,11 @@ The public status page of Veridical.dev.
 | `parts:` | `app`, `reviews`, `ship`, `scans`, `sign-in`, `website`, or `all`. Needed with `state:`. |
 | `when:` | For planned work: `2026-01-17 06:00 to 06:20`. It leaves by itself when it ends. |
 | date, time, text | One update. Times are UTC. Add a new line for each update. |
-| `over` | The problem has ended. The note moves to Earlier notes. |
+| `over` | Alone on its line: the problem has ended. The note moves to Earlier notes. |
 
 - **Add `over` when a problem ends.** Until then the page keeps showing it.
 - A note can make a part look worse, never better. Green comes only from our own checks.
+- During the `when:` time a part named in the note says "Planned work", also if its check fails. Its bars still show the failure.
 - If the whole service is down, use `state: not working` and `parts: all`.
 - This repository is public. Every earlier wording stays readable, also after you delete it. Do not write customer names, repository names or technical details.
 

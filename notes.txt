@@ -1,5 +1,5 @@
 # Notes shown on status.veridical.dev. How to write one: README.md
-# Lines that start with # are not shown. All times are UTC (Poland in winter: your time minus 1 hour).
+# Lines that start with # are not shown. All times are UTC (Poland: your time minus 1 hour in winter, minus 2 in summer).
 #
 # Example 1: something is broken. Copy it, remove the # signs, change the words.
 #

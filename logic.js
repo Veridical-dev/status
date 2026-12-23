@@ -35,6 +35,7 @@ const ceilTo = (t, step) => Math.ceil(t / step) * step;
 const pad = (n) => String(n).padStart(2, '0');
 const clock = (t) => `${pad(new Date(t).getUTCHours())}:${pad(new Date(t).getUTCMinutes())}`;
 const dateWords = (t) => `${new Date(t).getUTCDate()} ${MONTHS[new Date(t).getUTCMonth()]}`;
+const shortDate = (t) => `${new Date(t).getUTCDate()} ${MONTHS[new Date(t).getUTCMonth()].slice(0, 3)}`;
 const sameDay = (a, b) => floorTo(a, DAY) === floorTo(b, DAY);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function durationWords(ms) {
@@ -123,12 +124,20 @@ function freshness(data, now) {
 }
 
 /* ---------- the bar rule ---------- */
-/* One timeline from three tiers: minutes for the last 24 hours, hours before that, days before that. */
-function timeline(part, writtenAt) {
-  const minuteStart = floorTo(writtenAt - DAY, MIN);
-  const hourStart = Math.min(ceilTo(writtenAt - 14 * DAY, HOUR), minuteStart);
-  const clip = (list, lo, hi) => list.map(([a, b, s]) => [Math.max(a, lo), Math.min(b, hi), s]).filter(([a, b]) => b > a);
-  return clip(part.day, -Infinity, hourStart).concat(clip(part.hour, hourStart, minuteStart), clip(part.minute, minuteStart, Infinity));
+/* One timeline from three tiers: minutes for the last 24 hours, hours before that, days before that.
+   Bars of 1 day take every day before today from the day tier: it was counted minute by minute, while adding up
+   hours would round a second time, and a day would change its colour as it gets older.
+   Each piece is [from, to, state, how finely that state is known]. */
+function timeline(part, writtenAt, step) {
+  const minuteStart = step === DAY ? floorTo(writtenAt, DAY) : floorTo(writtenAt - DAY, MIN);
+  const hourStart = step === DAY ? minuteStart : Math.min(ceilTo(writtenAt - 14 * DAY, HOUR), minuteStart);
+  const clip = (list, lo, hi, size) => list.map(([a, b, s]) => [Math.max(a, lo), Math.min(b, hi), s, size]).filter(([a, b]) => b > a);
+  return clip(part.day, -Infinity, hourStart, DAY).concat(clip(part.hour, hourStart, minuteStart, HOUR), clip(part.minute, minuteStart, Infinity, MIN));
+}
+/* The end of the newest minute that was really read, or null. */
+function lastRead(part, writtenAt) {
+  const read = part.minute.filter((s) => s[2] !== 'unknown').pop();
+  return read ? Math.min(read[1], writtenAt) : null;
 }
 /* Where a part's bars stop. Old file: now, so the time since is grey. Fresh file: the writer's time,
    or the newest minute sample if the readings are only a few minutes behind it. */
@@ -161,7 +170,8 @@ function makeBars(part, writtenAt, now, fresh, maxBars) {
   const from = part.measuredFrom;
   const end = Math.max(barsEnd(part, writtenAt, now, fresh), from + 1);
   const { step, first, count } = pickStep(from, end, maxBars);
-  const line = timeline(part, writtenAt);
+  const line = timeline(part, writtenAt, step);
+  const minutesFrom = floorTo(writtenAt - DAY, MIN);
   const bars = [];
   let j = 0;
   for (let i = 0; i < count; i++) {
@@ -169,21 +179,31 @@ function makeBars(part, writtenAt, now, fresh, maxBars) {
     if (hi <= lo) continue; /* never a bar for time before measuring began */
     while (j < line.length && line[j][1] <= lo) j++;
     const sum = { working: 0, slow: 0, not_working: 0, unknown: 0 };
+    const size = {};
     let covered = 0;
     for (let k = j; k < line.length && line[k][0] < hi; k++) {
       const d = Math.min(line[k][1], hi) - Math.max(line[k][0], lo);
-      if (d > 0) { sum[line[k][2]] += d; covered += d; }
+      if (d <= 0) continue;
+      const s = line[k][2];
+      sum[s] += d;
+      covered += d;
+      size[s] = Math.min(size[s] || Infinity, line[k][3]);
     }
     const unknown = sum.unknown + (hi - lo - covered);
-    bars.push({ from: lo, to: hi, state: barState(sum.not_working, sum.slow, unknown, hi - lo), unknown });
+    const state = barState(sum.not_working, sum.slow, unknown, hi - lo);
+    /* within: the state is only known for the hour or the day around this shorter bar */
+    bars.push({ from: lo, to: hi, state, unknown, rough: lo < minutesFrom, within: size[state] > step ? size[state] : 0 });
   }
-  const measured = end - from;
-  return { step, bars, measured, shown: bars.length ? end - bars[0].from : 0, truncated: bars.length > 0 && bars[0].from > from };
+  return { step, bars, measured: end - from, truncated: bars.length > 0 && bars[0].from > from, stale: !fresh, until: lastRead(part, writtenAt) };
 }
 function barsCaption(b) {
   const size = `Each bar is ${stepWords(b.step)}.`;
+  /* old numbers: the time since then was not measured, so it is not counted */
+  if (b.stale) return b.until === null ? size : `${size} Last check ${shortDate(b.until)} ${clock(b.until)} UTC.`;
   if (!b.truncated) return `${size} ${durationWords(b.measured)} measured.`;
-  return `${size} The newest ${b.bars.length} of ${durationWords(b.measured)} measured.`;
+  /* cut off means that more calendar days were touched than there are bars, also when the hours add up to fewer */
+  const total = Math.max(Math.floor(b.measured / DAY), b.bars.length + 1);
+  return `${size} The newest ${b.bars.length} of ${total} days measured.`;
 }
 const WORD = { working: 'Working', slow: 'Slow', not_working: 'Not working', planned: 'Planned work', unknown: 'Not known' };
 function barLabel(bar, step) {
@@ -196,10 +216,11 @@ function barLabel(bar, step) {
   } else if (bar.to - bar.from <= MIN) {
     when = `${dateWords(bar.from)}, ${clock(bar.from)} UTC`;
   } else {
-    when = `${dateWords(bar.from)}, ${clock(bar.from)} to ${clock(bar.to)} UTC`;
+    when = `${dateWords(bar.from)}, ${clock(bar.from)} to ${bar.to % DAY === 0 ? '24:00' : clock(bar.to)} UTC`;
   }
   let what = WORD[bar.state];
-  if (bar.state !== 'unknown' && bar.unknown >= MIN) what += `, ${durationWords(bar.unknown)} of it not known`;
+  if (bar.within && bar.state !== 'working') what += ` for all or part of that ${bar.within === DAY ? 'day' : 'hour'}`;
+  if (bar.state !== 'unknown' && bar.unknown >= MIN) what += `, ${bar.rough ? 'up to ' : ''}${durationWords(bar.unknown)} of it not known`;
   return `${when}: ${what}`;
 }
 
@@ -226,7 +247,7 @@ function parseNotes(text) {
     if (!note) continue;
     let m;
     if ((m = /^state\s*:\s*(.*)$/i.exec(line))) {
-      const v = m[1].toLowerCase().replace(/_/g, ' ');
+      const v = m[1].toLowerCase().replace(/[^a-z]+/g, ' ').trim();
       note.state = v === 'not working' ? 'not_working' : v === 'slow' ? 'slow' : null;
     } else if ((m = /^parts?\s*:\s*(.*)$/i.exec(line))) {
       const words = m[1].toLowerCase().split(',').map((w) => w.trim());
@@ -239,7 +260,7 @@ function parseNotes(text) {
         if (to <= from && !m[3]) to += DAY;
         if (to > from) note.planned = { from, to };
       }
-    } else if (/^over\b/i.test(line)) {
+    } else if (/^over\s*[.!]?$/i.test(line)) { /* the word alone: "Over the next hour ..." is text, not the end */
       note.over = true;
     } else if ((m = /^(\d{4}-\d\d-\d\d)\s+(\d\d?:\d\d)\s+(?:UTC\s+)?(.*)$/i.exec(line)) && noteTime(m[1], m[2]) !== null) {
       if (note.updates.length < 20) note.updates.push({ at: noteTime(m[1], m[2]), text: m[3] });
@@ -318,7 +339,7 @@ function view(data, notes, now, maxBars) {
   const rows = PARTS.map(({ id, name }) => {
     const part = data ? data.parts[id] : null;
     /* a part whose own readings stopped is not known, whatever the file claims for it */
-    const read = part && part.minute.length ? part.minute[part.minute.length - 1][1] : null;
+    const read = part ? lastRead(part, data.writtenAt) : null;
     const heard = read !== null && data.writtenAt - read <= STALE_AFTER;
     const measured = fresh === 'fresh' && heard ? part.state : 'unknown';
     const saying = problems.filter((n) => n.state && n.parts.includes(id));
@@ -329,7 +350,8 @@ function view(data, notes, now, maxBars) {
     let since = null;
     if (part && measured === state) since = part.since;
     if (since === null && said === state) {
-      for (const n of saying) { const t = firstTime(n); if (t !== null && (since === null || t < since)) since = t; }
+      /* a time still to come is a typing mistake (local time for UTC), so it is not said */
+      for (const n of saying) { const t = firstTime(n); if (t !== null && t <= now && (since === null || t < since)) since = t; }
     }
     const bars = part ? makeBars(part, data.writtenAt, now, fresh === 'fresh', maxBars) : null;
     return { id, name, state, since, bars };
@@ -337,9 +359,10 @@ function view(data, notes, now, maxBars) {
   const newest = (n) => n.updates.reduce((a, u) => Math.max(a, u.at === null ? 0 : u.at), n.planned ? n.planned.from : 0);
   const cards = problems.concat(plans).sort((a, b) => newest(b) - newest(a)).map((n) => ({
     title: n.title,
-    when: n.planned ? `${dateWords(n.planned.from)}, ${clock(n.planned.from)} to ${clock(n.planned.to)} UTC` : null,
+    when: n.planned ? `${WEEKDAYS[new Date(n.planned.from).getUTCDay()]} ${dateWords(n.planned.from)}, ${clock(n.planned.from)} to ${clock(n.planned.to)} UTC${
+      sameDay(n.planned.from, n.planned.to) ? '' : ` on ${dateWords(n.planned.to)}`}` : null,
     updates: n.updates.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map((u) => ({
-      time: u.at === null ? '' : sameDay(u.at, now) ? clock(u.at) : `${dateWords(u.at)} ${clock(u.at)}`, text: u.text })),
+      time: u.at === null ? '' : sameDay(u.at, now) ? clock(u.at) : `${shortDate(u.at)} ${clock(u.at)}`, text: u.text })),
   }));
   const earlier = all.filter((n) => n.over || (n.planned && n.planned.to <= now))
     .sort((a, b) => newest(b) - newest(a)).slice(0, 10).map((n) => {

@@ -162,6 +162,54 @@ test('overlapping pieces count once, and the worst one counts', () => {
   const worse = L.parseStatus(file([part('app', HOUR, [], { samples: { minute: [[iso(NOW - HOUR), iso(NOW), 'working'], [iso(NOW - 40 * MIN), iso(NOW - 30 * MIN), 'not_working']] } })]));
   assert.deepStrictEqual(worse.parts.app.minute.map((x) => x[2]), ['working', 'not_working', 'working']);
 });
+test('a shorter bar says when its state is only known for the hour or the day around it', () => {
+  const label = (age, at, max = 90) => {
+    const b = bars(age, max, [[at, at + 5 * MIN, 'not_working']]);
+    return b.bars.filter((x) => x.state === 'not_working').map((x) => L.barLabel(x, b.step));
+  };
+  assert.deepStrictEqual(label(30 * DAY, Date.parse('2026-12-01T08:00:00Z')), [
+    '1 December, 00:00 to 12:00 UTC: Not working for all or part of that day',
+    '1 December, 12:00 to 24:00 UTC: Not working for all or part of that day']);
+  assert.deepStrictEqual(label(30 * HOUR, Date.parse('2026-12-22T18:10:00Z')), [
+    '22 December, 18:00 to 18:30 UTC: Not working for all or part of that hour',
+    '22 December, 18:30 to 19:00 UTC: Not working for all or part of that hour']);
+  assert.deepStrictEqual(label(30 * DAY, Date.parse('2026-12-20T08:00:00Z')), ['20 December, 00:00 to 12:00 UTC: Not working']);
+  assert.deepStrictEqual(label(60 * DAY, Date.parse('2026-12-01T08:00:00Z')), ['1 December (UTC): Not working']);
+});
+test('a day keeps its colour as it gets older: bars of 1 day come from the day tier', () => {
+  const p = part('app', 60 * DAY);
+  /* 18 December: 24 times 3 minutes not known. Each hour alone passes, the day does not. */
+  p.samples.day = [[iso(NOW - 60 * DAY), '2026-12-18T00:00:00Z', 'working'], ['2026-12-19T00:00:00Z', '2026-12-24T00:00:00Z', 'working']];
+  /* 20 December: 4 minutes not known in one hour. The hour does not pass, the day does. */
+  p.samples.hour = [['2026-12-09T23:00:00Z', '2026-12-20T04:00:00Z', 'working'], ['2026-12-20T05:00:00Z', '2026-12-24T00:00:00Z', 'working']];
+  const d = L.parseStatus(file([p]));
+  const b = L.makeBars(d.parts.app, NOW, NOW, true, 90);
+  assert.deepStrictEqual(b.bars.filter((x) => x.state !== 'working').map((x) => L.barLabel(x, b.step)), ['18 December (UTC): Not known']);
+});
+test('captions never count more bars than days, or time that was not measured', () => {
+  const made = (from, end, max) => L.makeBars({ measuredFrom: Date.parse(from), minute: [], hour: [], day: [] }, Date.parse(end), Date.parse(end), true, max);
+  assert.strictEqual(L.barsCaption(made('2026-11-17T00:38:00Z', '2027-01-01T00:10:00Z', 45)), 'Each bar is 1 day. The newest 45 of 46 days measured.');
+  const d = L.parseStatus(file([part('app', 40 * MIN), part('ship', 60 * DAY)]));
+  const old = (id, later) => L.barsCaption(L.makeBars(d.parts[id], NOW, NOW + later, false, 90));
+  assert.strictEqual(old('app', 3 * HOUR), 'Each bar is 5 minutes. Last check 23 Dec 23:05 UTC.');
+  assert.strictEqual(old('ship', 3650 * DAY), 'Each bar is 1 day. Last check 23 Dec 23:05 UTC.');
+});
+test('minutes the writer could not read do not count as heard', () => {
+  const p = part('app', DAY);
+  p.samples.minute = [[iso(NOW - DAY), iso(NOW - 20 * MIN), 'working'], [iso(NOW - 20 * MIN), iso(NOW), 'unknown']];
+  assert.strictEqual(L.view(L.parseStatus(file([p])), [], NOW, 90).rows[0].state, 'unknown');
+});
+test('notes as people type them on a phone', () => {
+  const [n] = L.parseNotes('== Reviews stopped\r\nState: Not working.\r\nParts: Reviews\r\nOver the next hour we will look for the cause.\r\n');
+  assert.deepStrictEqual([n.state, n.parts, n.over, n.updates[0].text], ['not_working', ['reviews'], false, 'Over the next hour we will look for the cause.']);
+  assert.strictEqual(L.parseNotes('== A\nOver.\n')[0].over, true);
+  /* local time typed for UTC: a time still to come is not said as the beginning */
+  const v = L.view(null, L.parseNotes('== A\nstate: not working\nparts: all\n2026-12-23 23:50 Words\n'), NOW, 90);
+  assert.match(v.banner.sub, /^All six parts\./);
+  /* a time of another day fits its narrow column */
+  const times = L.view(null, L.parseNotes('== A\n2026-09-30 9:05 Old\n2026-12-23 22:00 New\n'), NOW, 90).cards[0].updates.map((u) => u.time);
+  assert.deepStrictEqual(times, ['22:00', '30 Sep 09:05']);
+});
 test('notes: the README examples work once uncommented', () => {
   const text = fs.readFileSync(path.join(__dirname, '..', 'notes.txt'), 'utf8');
   assert.deepStrictEqual(L.parseNotes(text), []);
@@ -191,6 +239,8 @@ test('planned work: announced, then running, then in earlier notes', () => {
   const data = (at) => L.parseStatus(JSON.stringify({ schema: 1, written_at: iso(at), parts: IDS.map((id) => part(id, DAY)) }));
   const notes = L.parseNotes('== Work\nparts: app\nwhen: 2026-12-27 06:00 to 06:20\n2026-12-23 09:00 Short.\n');
   assert.strictEqual(L.view(data(NOW), notes, NOW, 90).banner.title, 'Planned work on Sunday');
+  assert.strictEqual(L.view(data(NOW), notes, NOW, 90).cards[0].when, 'Sunday 27 December, 06:00 to 06:20 UTC');
+  assert.strictEqual(L.view(null, L.parseNotes('== Work\nwhen: 2026-12-27 23:30 to 01:00\n'), NOW, 90).cards[0].when, 'Sunday 27 December, 23:30 to 01:00 UTC on 28 December');
   const t = Date.parse('2026-12-27T06:05:00Z');
   const during = L.view(data(t), notes, t, 90);
   assert.strictEqual(during.rows[0].state, 'planned');
@@ -210,6 +260,7 @@ test('the public files keep the rules', () => {
   for (const f of ['index.html', 'page.css', 'page.js', 'logic.js', 'notes.txt', 'README.md']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!/[\u2013\u2014]/.test(s), `${f}: long dash`);
+    if (f === 'page.css') assert.ok(!/bars i[^{]*\{[^}]*background:(none|transparent)/.test(s), 'a bar is never empty');
     assert.ok(!/innerHTML|insertAdjacentHTML|eval\(|document\.write|localStorage|document\.cookie/.test(s), f);
   }
 });
