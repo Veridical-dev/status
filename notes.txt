@@ -1,0 +1,27 @@
+# Notes shown on status.veridical.dev. How to write one: README.md
+# Lines that start with # are not shown. All times are UTC (Poland in winter: your time minus 1 hour).
+#
+# Example 1: something is broken. Copy it, remove the # signs, change the words.
+#
+# == New pull requests are not being reviewed
+# state: not working
+# parts: reviews
+# 2026-01-10 13:48 Pull requests opened after 13:40 UTC get no review yet.
+# 2026-01-10 14:02 We found the cause and are fixing it. Next note by 14:30 UTC.
+#
+# Example 2: something is slow, and then it is over. The line "over" moves it to Earlier notes.
+#
+# == Reviews are taking longer than usual
+# state: slow
+# parts: reviews
+# 2026-01-10 13:52 Reviews start late. None are lost. You do not need to push again.
+# 2026-01-10 15:10 Reviews start on time again.
+# over
+#
+# Example 3: planned work.
+#
+# == Planned work on the app and sign-in
+# parts: app, sign-in
+# when: 2026-01-17 06:00 to 06:20
+# 2026-01-12 09:00 The app and sign-in close for up to 20 minutes. Reviews asked for in that time run afterwards.
+

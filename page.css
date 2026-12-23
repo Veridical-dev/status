@@ -1,0 +1,68 @@
+/* The look of version B of the approved drawing. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono.woff2) format("woff2")}
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/schibsted-grotesk.woff2) format("woff2")}
+:root{--bg:#F7F7F7;--raised:#FDFDFD;--sunk:#ECECEC;--line:#DFDFDF;--line2:#C9C9C9;--text:#202020;--t2:#4F4F4F;--t3:#5F5F5F;--acc:#0E6B42;--on:#FFFFFF;--okt:#E1EEE5;--bad:#A02E28;--badt:#F5E2DD;--warn:#855508;--warnt:#F4E8CF;--sh:0 1px 2px rgba(50,50,50,.06);--ui:'Geist',system-ui,sans-serif;--disp:'Schibsted Grotesk','Geist',system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--bg:#1B1B1B;--raised:#242424;--sunk:#131313;--line:#323232;--line2:#454545;--text:#EAEAEA;--t2:#BBBBBB;--t3:#A1A1A1;--acc:#3DD68C;--on:#06140D;--okt:#1C3328;--bad:#F0968D;--badt:#3B2420;--warn:#E6BA6A;--warnt:#362C19;--sh:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:400 15px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+h1,h2{overflow-wrap:anywhere}
+a{color:var(--t2)}
+a:focus-visible,.bars i:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 32px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:18px;letter-spacing:-.02em}
+.vd-mark{width:34px;height:34px;flex:none;background:currentColor;-webkit-mask:url(mark.png) center/contain no-repeat;mask:url(mark.png) center/contain no-repeat}
+.kick{font:500 12px var(--mono);color:var(--t2);background:var(--sunk);border-radius:6px;padding:3px 8px;margin-left:4px}
+.hd a,.ft a{color:var(--t2);text-decoration:none;font-size:13px}
+.bd{width:100%;max-width:760px;margin:0 auto;padding:36px 32px 28px;display:flex;flex-direction:column;gap:20px;flex:1}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ok{color:var(--acc)}.slow{color:var(--warn)}.out{color:var(--bad)}.plan,.unk{color:var(--t2)}
+.tint-ok{background:var(--okt)}.tint-slow{background:var(--warnt)}.tint-out{background:var(--badt)}.tint-plan,.tint-unk{background:var(--sunk)}
+.banner{display:flex;gap:14px;align-items:flex-start;padding:20px;border-radius:13px}
+.banner .ic{width:28px;height:28px;margin-top:2px}
+.banner h1{font-size:28px;font-weight:640;letter-spacing:-.025em;line-height:1.15;color:var(--text)}
+.banner p{color:var(--t2);margin-top:4px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:13px;box-shadow:var(--sh)}
+.note{padding:18px 20px}
+.note h2{font-size:17px;font-weight:620;margin-bottom:6px}
+.up{display:grid;grid-template-columns:52px 1fr;gap:10px;margin-top:10px}
+.up time{font:400 12px var(--mono);color:var(--t3);padding-top:3px}
+.st{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;white-space:nowrap}
+.quiet{color:var(--t3);font-size:13px}
+.past h2{font-size:15px;font-weight:620}
+.past p{margin-top:6px}
+.day{padding:14px 20px;border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.head{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.head h3{font:500 15px/1.55 var(--ui)}
+.bars{display:flex;gap:2px;height:28px;touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bars i{flex:1;border-radius:2px;background:var(--acc);min-width:0}
+.bars i.ok{opacity:.5}.bars i.slow{background:var(--warn)}.bars i.out{background:var(--bad)}.bars i.unk{background:var(--line2)}
+.bars i:focus-visible{opacity:1}
+.cap{font-size:12px;color:var(--t3);margin-top:5px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:-10px;font-size:12px;color:var(--t3)}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:8px;height:14px;border-radius:2px;background:var(--acc)}
+.key i.ok{opacity:.5}.key i.slow{background:var(--warn)}.key i.out{background:var(--bad)}.key i.unk{background:var(--line2)}
+/* old or missing numbers: no green anywhere. Past working time is drawn hollow, unlike the solid grey of "not known". */
+.stale .bars i.ok,.stale .key i.ok{background:none;opacity:1;box-shadow:inset 0 0 0 1px var(--t3)}
+.tip{position:absolute;z-index:2;max-width:min(320px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;background:var(--text);color:var(--bg);font-size:12px;pointer-events:none}
+.tip[hidden]{display:none}
+.ft{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:16px 32px;border-top:1px solid var(--line);font-size:13px;color:var(--t3)}
+.ft time{font-family:var(--mono);font-size:12px}
+@media (max-width:600px){
+ .hd,.ft{padding-left:16px;padding-right:16px}
+ .hd a{display:none}
+ .bd{padding:24px 16px}
+ .banner{padding:16px}.banner h1{font-size:22px}
+ .note,.day{padding-left:14px;padding-right:14px}
+ .bars{gap:1px}
+}
+@media (forced-colors:active){
+ .bars i,.key i{forced-color-adjust:none}
+ .vd-mark{background:CanvasText;forced-color-adjust:none}
+}

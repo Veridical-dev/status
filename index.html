@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Whether the parts of Veridical.dev work right now, and what we are doing if one does not.">
+<title>Veridical.dev status</title>
+<link rel="icon" href="mark.png">
+<link rel="stylesheet" href="page.css">
+<noscript><link rel="stylesheet" href="nojs.css"></noscript>
+<script src="logic.js" defer></script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<header class="hd">
+  <div class="brand"><span class="vd-mark" aria-hidden="true"></span>Veridical.dev<span class="kick">status</span></div>
+  <a href="https://veridical.dev">Go to veridical.dev</a>
+</header>
+<main class="bd" id="bd">
+  <div class="banner tint-unk js-only">
+    <div><h1>Loading the newest numbers</h1><p>Nothing is shown as working until they arrive.</p></div>
+  </div>
+  <noscript>
+    <div class="banner tint-unk">
+      <div><h1>This page cannot tell how things are</h1><p>It needs JavaScript to read our newest numbers.</p></div>
+    </div>
+    <p>Without JavaScript you can open the two files the page reads:</p>
+    <ul>
+      <li><a href="https://raw.githubusercontent.com/Veridical-dev/status/main/notes.txt">Our notes</a>, in plain words</li>
+      <li><a href="https://raw.githubusercontent.com/Veridical-dev/status/data/status.json">The newest numbers</a>, as data. Check the time they were written.</li>
+    </ul>
+  </noscript>
+</main>
+<footer class="ft">
+  <span id="checked"></span>
+  <a href="mailto:contact@veridical.dev">Something wrong that is not here? contact@veridical.dev</a>
+</footer>
+<p class="sr" id="say" role="status"></p>
+<div id="tip" class="tip" aria-hidden="true" hidden></div>
+</body>
+</html>
