@@ -87,7 +87,7 @@ test('lost minutes keep a bar working; one hole longer than 5 minutes does not',
   assert.deepStrictEqual(state([one(300, 6)]), [['unknown', 6]]);
   assert.deepStrictEqual(state([one(300, 5), one(295, 1)]), [['unknown', 6]], 'two pieces side by side are one hole');
 });
-test('a bar of 2 to 12 hours never says its whole time was so', () => {
+test('a bar of an hour or longer never says its whole time was so', () => {
   const label = (step, state, over = {}) => L.barLabel({ from: NOW - step, to: NOW, state, unknown: 0, rough: false, within: 0, ...over }, step);
   for (const step of [2, 3, 6, 12].map((h) => h * HOUR)) {
     assert.match(label(step, 'slow'), /: Slow for all or part of that time$/);
@@ -95,8 +95,10 @@ test('a bar of 2 to 12 hours never says its whole time was so', () => {
     assert.match(label(step, 'unknown'), /: Not known for all or part of that time$/);
     assert.match(label(step, 'working'), /: Working$/);
   }
-  assert.match(label(HOUR, 'slow'), /: Slow$/);
-  assert.match(label(DAY, 'slow'), /: Slow$/);
+  assert.match(label(HOUR, 'slow'), /: Slow for all or part of that hour$/);
+  assert.match(label(DAY, 'not_working'), /: Not working for all or part of that day$/);
+  assert.match(label(30 * MIN, 'slow'), /: Slow$/);
+  assert.match(label(30 * MIN, 'slow', { within: HOUR }), /: Slow for all or part of that hour$/);
   assert.match(label(6 * HOUR, 'slow', { within: DAY }), /: Slow for all or part of that day$/);
 });
 test('the worst state decides a bar', () => {
@@ -204,17 +206,17 @@ test('a shorter bar says when its state is only known for the hour or the day ar
     '22 December, 18:00 to 18:30 UTC: Not working for all or part of that hour',
     '22 December, 18:30 to 19:00 UTC: Not working for all or part of that hour']);
   assert.deepStrictEqual(label(30 * DAY, Date.parse('2026-12-20T08:00:00Z')), ['20 December, 00:00 to 12:00 UTC: Not working for all or part of that time']);
-  assert.deepStrictEqual(label(60 * DAY, Date.parse('2026-12-01T08:00:00Z')), ['1 December (UTC): Not working']);
+  assert.deepStrictEqual(label(60 * DAY, Date.parse('2026-12-01T08:00:00Z')), ['1 December (UTC): Not working for all or part of that day']);
 });
 test('a day keeps its colour as it gets older: bars of 1 day come from the day tier', () => {
   const p = part('app', 60 * DAY);
-  /* 18 December: 24 times 3 minutes not known. Each hour alone passes, the day does not. */
+  /* 18 December: one hole of 6 minutes over the edge of an hour. Each hour alone passes, the day does not. */
   p.samples.day = [[iso(NOW - 60 * DAY), '2026-12-18T00:00:00Z', 'working'], ['2026-12-19T00:00:00Z', '2026-12-24T00:00:00Z', 'working']];
   /* 20 December: 4 minutes not known in one hour. The hour does not pass, the day does. */
   p.samples.hour = [['2026-12-09T23:00:00Z', '2026-12-20T04:00:00Z', 'working'], ['2026-12-20T05:00:00Z', '2026-12-24T00:00:00Z', 'working']];
   const d = L.parseStatus(file([p]));
   const b = L.makeBars(d.parts.app, NOW, NOW, true, 90);
-  assert.deepStrictEqual(b.bars.filter((x) => x.state !== 'working').map((x) => L.barLabel(x, b.step)), ['18 December (UTC): Not known']);
+  assert.deepStrictEqual(b.bars.filter((x) => x.state !== 'working').map((x) => L.barLabel(x, b.step)), ['18 December (UTC): Not known for all or part of that day']);
 });
 test('captions never count more bars than days, or time that was not measured', () => {
   const made = (from, end, max) => L.makeBars({ measuredFrom: Date.parse(from), minute: [], hour: [], day: [] }, Date.parse(end), Date.parse(end), true, max);

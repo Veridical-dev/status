@@ -221,11 +221,9 @@ function barLabel(bar, step) {
     when = `${dateWords(bar.from)}, ${clock(bar.from)} to ${bar.to % DAY === 0 ? '24:00' : clock(bar.to)} UTC`;
   }
   let what = WORD[bar.state];
-  if (bar.state !== 'working') {
-    if (bar.within) what += ` for all or part of that ${bar.within === DAY ? 'day' : 'hour'}`;
-    /* one bad minute colours a bar of 2 to 12 hours */
-    else if (step >= 2 * HOUR && step < DAY) what += ' for all or part of that time';
-  }
+  /* one bad minute colours a whole bar, so a bar of an hour or longer never says its whole time was so */
+  const over = bar.within || step;
+  if (bar.state !== 'working' && over >= HOUR) what += ` for all or part of that ${over === DAY ? 'day' : over === HOUR ? 'hour' : 'time'}`;
   if (bar.state !== 'unknown' && bar.unknown >= MIN) what += `, ${bar.rough ? 'up to ' : ''}${durationWords(bar.unknown)} of it not known`;
   return `${when}: ${what}`;
 }
