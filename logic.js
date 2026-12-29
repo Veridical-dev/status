@@ -158,11 +158,12 @@ function pickStep(from, end, maxBars) {
   return { step, first: ceilTo(end, step) - maxBars * step, count: maxBars };
 }
 /* The written rule for a bar's colour: any time not working gives "not working"; else any slow time gives
-   "slow"; else more than 5 minutes or 5 percent (the smaller) not known gives "not known"; else "working". */
-function barState(bad, slow, unknown, length) {
+   "slow"; else more than 5 percent not known, or one hole longer than 5 minutes, gives "not known"; else "working".
+   Without a hole given, all of the not known time is taken as one. */
+function barState(bad, slow, unknown, length, hole = unknown) {
   if (bad > 0) return 'not_working';
   if (slow > 0) return 'slow';
-  if (unknown > Math.min(5 * MIN, length * 0.05)) return 'unknown';
+  if (hole > 5 * MIN || unknown > length * 0.05) return 'unknown';
   return 'working';
 }
 function makeBars(part, writtenAt, now, fresh, maxBars) {
@@ -180,7 +181,7 @@ function makeBars(part, writtenAt, now, fresh, maxBars) {
     while (j < line.length && line[j][1] <= lo) j++;
     const sum = { working: 0, slow: 0, not_working: 0, unknown: 0 };
     const size = {};
-    let covered = 0;
+    let covered = 0, seen = lo, hole = 0; /* seen: the end of the newest known time */
     for (let k = j; k < line.length && line[k][0] < hi; k++) {
       const d = Math.min(line[k][1], hi) - Math.max(line[k][0], lo);
       if (d <= 0) continue;
@@ -188,9 +189,10 @@ function makeBars(part, writtenAt, now, fresh, maxBars) {
       sum[s] += d;
       covered += d;
       size[s] = Math.min(size[s] || Infinity, line[k][3]);
+      if (s !== 'unknown') { hole = Math.max(hole, Math.max(line[k][0], lo) - seen); seen = Math.min(line[k][1], hi); }
     }
     const unknown = sum.unknown + (hi - lo - covered);
-    const state = barState(sum.not_working, sum.slow, unknown, hi - lo);
+    const state = barState(sum.not_working, sum.slow, unknown, hi - lo, Math.max(hole, hi - seen));
     /* within: the state is only known for the hour or the day around this shorter bar */
     bars.push({ from: lo, to: hi, state, unknown, rough: lo < minutesFrom, within: size[state] > step ? size[state] : 0 });
   }
@@ -219,7 +221,11 @@ function barLabel(bar, step) {
     when = `${dateWords(bar.from)}, ${clock(bar.from)} to ${bar.to % DAY === 0 ? '24:00' : clock(bar.to)} UTC`;
   }
   let what = WORD[bar.state];
-  if (bar.within && bar.state !== 'working') what += ` for all or part of that ${bar.within === DAY ? 'day' : 'hour'}`;
+  if (bar.state !== 'working') {
+    if (bar.within) what += ` for all or part of that ${bar.within === DAY ? 'day' : 'hour'}`;
+    /* one bad minute colours a bar of 2 to 12 hours */
+    else if (step >= 2 * HOUR && step < DAY) what += ' for all or part of that time';
+  }
   if (bar.state !== 'unknown' && bar.unknown >= MIN) what += `, ${bar.rough ? 'up to ' : ''}${durationWords(bar.unknown)} of it not known`;
   return `${when}: ${what}`;
 }

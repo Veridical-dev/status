@@ -72,11 +72,41 @@ test('a gap in the middle is grey, never green', () => {
   assert.ok(inside.every((x) => x.state === 'unknown'));
   assert.ok(b.bars.filter((x) => x.to <= gap[0] || x.from >= gap[1]).every((x) => x.state === 'working'));
 });
+test('lost minutes keep a bar working; one hole longer than 5 minutes does not', () => {
+  const state = (holes) => {
+    const d = L.parseStatus(file([part('app', 6 * HOUR)]));
+    const pieces = [];
+    let at = NOW - 6 * HOUR;
+    for (const [a, b] of holes) { pieces.push([at, a, 'working']); at = b; }
+    pieces.push([at, NOW, 'working']);
+    d.parts.app.minute = pieces;
+    return L.makeBars(d.parts.app, NOW, NOW, true, 1).bars.map((x) => [x.state, x.unknown / MIN]);
+  };
+  const one = (m, n) => [NOW - m * MIN, NOW - (m - n) * MIN];
+  assert.deepStrictEqual(state([one(300, 5), one(200, 5)]), [['working', 10]]);
+  assert.deepStrictEqual(state([one(300, 6)]), [['unknown', 6]]);
+  assert.deepStrictEqual(state([one(300, 5), one(295, 1)]), [['unknown', 6]], 'two pieces side by side are one hole');
+});
+test('a bar of 2 to 12 hours never says its whole time was so', () => {
+  const label = (step, state, over = {}) => L.barLabel({ from: NOW - step, to: NOW, state, unknown: 0, rough: false, within: 0, ...over }, step);
+  for (const step of [2, 3, 6, 12].map((h) => h * HOUR)) {
+    assert.match(label(step, 'slow'), /: Slow for all or part of that time$/);
+    assert.match(label(step, 'not_working'), /: Not working for all or part of that time$/);
+    assert.match(label(step, 'unknown'), /: Not known for all or part of that time$/);
+    assert.match(label(step, 'working'), /: Working$/);
+  }
+  assert.match(label(HOUR, 'slow'), /: Slow$/);
+  assert.match(label(DAY, 'slow'), /: Slow$/);
+  assert.match(label(6 * HOUR, 'slow', { within: DAY }), /: Slow for all or part of that day$/);
+});
 test('the worst state decides a bar', () => {
   assert.strictEqual(L.barState(1, 1, DAY, DAY), 'not_working');
   assert.strictEqual(L.barState(0, 1, DAY, DAY), 'slow');
   assert.strictEqual(L.barState(0, 0, 5 * MIN, DAY), 'working');
   assert.strictEqual(L.barState(0, 0, 6 * MIN, DAY), 'unknown');
+  assert.strictEqual(L.barState(0, 0, 6 * MIN, DAY, MIN), 'working', 'six single minutes of a day');
+  assert.strictEqual(L.barState(0, 0, 72 * MIN, DAY, 5 * MIN), 'working');
+  assert.strictEqual(L.barState(0, 0, 73 * MIN, DAY, MIN), 'unknown', 'more than 5 percent');
   assert.strictEqual(L.barState(0, 0, MIN, MIN), 'unknown');
   assert.strictEqual(L.barState(0, 0, MIN, 10 * MIN), 'unknown');
   const b = bars(40 * DAY, 45, [[NOW - 20 * DAY, NOW - 20 * DAY + MIN, 'not_working']]);
@@ -173,7 +203,7 @@ test('a shorter bar says when its state is only known for the hour or the day ar
   assert.deepStrictEqual(label(30 * HOUR, Date.parse('2026-12-22T18:10:00Z')), [
     '22 December, 18:00 to 18:30 UTC: Not working for all or part of that hour',
     '22 December, 18:30 to 19:00 UTC: Not working for all or part of that hour']);
-  assert.deepStrictEqual(label(30 * DAY, Date.parse('2026-12-20T08:00:00Z')), ['20 December, 00:00 to 12:00 UTC: Not working']);
+  assert.deepStrictEqual(label(30 * DAY, Date.parse('2026-12-20T08:00:00Z')), ['20 December, 00:00 to 12:00 UTC: Not working for all or part of that time']);
   assert.deepStrictEqual(label(60 * DAY, Date.parse('2026-12-01T08:00:00Z')), ['1 December (UTC): Not working']);
 });
 test('a day keeps its colour as it gets older: bars of 1 day come from the day tier', () => {
